@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Lecteur IPTV Stable</title>
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
+    <style>
+        body { background: #0f0f0f; color: white; font-family: Arial, sans-serif; margin: 0; padding: 20px; text-align: center; }
+        .container { max-width: 800px; margin: auto; }
+        #video-player { width: 100%; border-radius: 8px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        select { width: 100%; padding: 12px; margin-top: 20px; background: #333; color: white; border: 1px solid #444; border-radius: 5px; font-size: 16px; }
+        .status { margin-top: 10px; font-size: 0.9em; color: #aaa; }
+        .badge { background: #e74c3c; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📺 Mon Player IPTV IA</h2>
+    
+    <video id="video-player" class="video-js vjs-default-skin vjs-16-9" controls preload="auto">
+        <p class="vjs-no-js">Activez JavaScript pour voir la vidéo.</p>
+    </video>
+
+    <select id="server-select" onchange="changeServer()">
+        <option value="">Chargement des serveurs...</option>
+    </select>
+
+    <div class="status">
+        Version App: <span id="app-version">--</span> | 
+        Status: <span id="app-status">Vérification...</span>
+    </div>
+</div>
+
+<script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
+<script>
+    const jsonUrl = "https://gist.githubusercontent.com/bilalhamza123/0ce0d73474a7193de503e0c10422d59d/raw/b696be0fd78f37cc3bf18f92765c8884a4d975c3/playlist.json";
+    const player = videojs('video-player');
+    const serverSelect = document.getElementById('server-select');
+
+    // 1. Récupérer les données depuis ton GitHub
+    async function loadConfig() {
+        try {
+            const response = await fetch(jsonUrl);
+            const data = await response.json();
+            
+            // Afficher la version et le status
+            document.getElementById('app-version').innerText = data.version;
+            document.getElementById('app-status').innerText = data.status;
+
+            // Remplir la liste des serveurs
+            serverSelect.innerHTML = ""; // Vider le chargement
+            data.servers.forEach((server, index) => {
+                let option = document.createElement('option');
+                option.value = server.url;
+                option.text = `${server.name} (Priorité ${server.priority})`;
+                serverSelect.appendChild(option);
+            });
+
+            // Charger le premier serveur par défaut
+            if (data.servers.length > 0) {
+                playStream(data.servers[0].url);
+            }
+
+        } catch (error) {
+            console.error("Erreur de chargement JSON:", error);
+            document.getElementById('app-status').innerText = "Erreur de connexion";
+        }
+    }
+
+    // 2. Fonction pour lire le flux
+    function playStream(url) {
+        player.src({
+            src: url,
+            type: 'application/x-mpegURL' // Format M3U8
+        });
+        player.play();
+    }
+
+    // 3. Changer de serveur manuellement
+    function changeServer() {
+        const selectedUrl = serverSelect.value;
+        if (selectedUrl) playStream(selectedUrl);
+    }
+
+    // Gérer les erreurs de lecture (Auto-Failover)
+    player.on('error', function() {
+        console.log("Erreur de lecture sur ce serveur. Tentative de basculement...");
+        const currentIndex = serverSelect.selectedIndex;
+        if (currentIndex < serverSelect.options.length - 1) {
+            serverSelect.selectedIndex = currentIndex + 1;
+            changeServer();
+        }
+    });
+
+    // Lancer au démarrage
+    loadConfig();
+</script>
+
+</body>
+</html>
